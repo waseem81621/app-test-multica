@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "BusinessProfile": {
+      "title": "Business Profile",
+      "description": "Core business settings and profile information.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Business name" },
+        "ownerEmail": { "type": "string", "format": "email", "description": "Owner's email" },
+        "currency": { "type": "string", "description": "Currency code (e.g., OMR)" },
+        "monthlyBudget": { "type": "number", "description": "Target monthly budget" }
+      },
+      "required": ["name", "ownerEmail", "currency"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial transaction (money in or out).",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["IN", "OUT"], "description": "Transaction type" },
+        "category": { "type": "string", "description": "Transaction category" },
+        "amount": { "type": "number", "description": "Transaction amount" },
+        "date": { "type": "string", "format": "date-time", "description": "Transaction date" },
+        "description": { "type": "string", "description": "Transaction description" },
+        "reference": { "type": "string", "description": "Optional reference ID" },
+        "uid": { "type": "string", "description": "Owner UID" }
+      },
+      "required": ["type", "category", "amount", "date", "description", "uid"]
+    },
+    "Staff": {
+      "title": "Staff",
+      "description": "Employee information and payroll data.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Staff name" },
+        "position": { "type": "string", "description": "Job title" },
+        "salary": { "type": "number", "description": "Monthly salary" },
+        "joiningDate": { "type": "string", "format": "date", "description": "Joining date" },
+        "gratuityAccrued": { "type": "number", "description": "Accrued gratuity amount" },
+        "uid": { "type": "string", "description": "Owner UID" }
+      },
+      "required": ["name", "position", "salary", "joiningDate", "uid"]
+    },
+    "CompanyDocument": {
+      "title": "Company Document",
+      "description": "Legal and compliance documents.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Document title" },
+        "expiryDate": { "type": "string", "format": "date", "description": "Expiry date" },
+        "type": { "type": "string", "enum": ["CR", "MUNICIPAL", "CHAMBER", "VISA", "OTHER"], "description": "Document type" },
+        "status": { "type": "string", "enum": ["ACTIVE", "EXPIRING", "EXPIRED"], "description": "Document status" },
+        "uid": { "type": "string", "description": "Owner UID" }
+      },
+      "required": ["title", "expiryDate", "type", "status", "uid"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Supplier information and balances.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Supplier name" },
+        "balance": { "type": "number", "description": "Total amount owed" },
+        "lastPaymentDate": { "type": "string", "format": "date", "description": "Last payment date" },
+        "uid": { "type": "string", "description": "Owner UID" }
+      },
+      "required": ["name", "balance", "uid"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Extended business profile information.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "crNumber": { "type": "string" },
+        "vatNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "bankInfo": { "type": "string" },
+        "website": { "type": "string" },
+        "contact": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "uid": { "type": "string" }
+      },
+      "required": ["uid"]
+    },
+    "UserPreferences": {
+      "title": "User Preferences",
+      "description": "User-specific application settings.",
+      "type": "object",
+      "properties": {
+        "hiddenModules": { "type": "array", "items": { "type": "string" } },
+        "enterpriseFeatures": { "type": "object" },
+        "uid": { "type": "string" }
+      },
+      "required": ["uid"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "A sales invoice or quotation.",
+      "type": "object",
+      "properties": {
+        "number": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientCr": { "type": "string" },
+        "clientAddress": { "type": "string" },
+        "items": { "type": "array", "items": { "type": "object" } },
+        "subtotal": { "type": "number" },
+        "vat": { "type": "number" },
+        "total": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "isQuotation": { "type": "boolean" },
+        "paymentTerms": { "type": "string" },
+        "uid": { "type": "string" }
+      },
+      "required": ["number", "clientName", "items", "total", "date", "uid"]
+    }
+  },
+  "firestore": {
+    "/businesses/{businessId}": {
+      "schema": "BusinessProfile",
+      "description": "Business profile documents."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Collection of financial transactions."
+    },
+    "/staff/{staffId}": {
+      "schema": "Staff",
+      "description": "Collection of staff members."
+    },
+    "/documents/{documentId}": {
+      "schema": "CompanyDocument",
+      "description": "Collection of company documents."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": "Supplier",
+      "description": "Collection of suppliers."
+    },
+    "/profiles/{profileId}": {
+      "schema": "UserProfile",
+      "description": "Collection of business profiles."
+    },
+    "/preferences/{preferenceId}": {
+      "schema": "UserPreferences",
+      "description": "Collection of user preferences."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": "Invoice",
+      "description": "Collection of invoices and quotations."
+    }
+  }
+}

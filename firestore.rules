@@ -1,0 +1,253 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: businesses
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - ownerEmail: string (required, email format)
+    //   - currency: string (required, 3 chars)
+    //   - monthlyBudget: number (optional, positive)
+    //
+    // Collection: transactions
+    // Fields:
+    //   - type: string (required, 'IN' or 'OUT')
+    //   - category: string (required, 1-50 chars)
+    //   - amount: number (required, positive)
+    //   - date: string (required, ISO 8601)
+    //   - description: string (required, 1-200 chars)
+    //   - reference: string (optional, 0-50 chars)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: staff
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - position: string (required, 1-100 chars)
+    //   - salary: number (required, positive)
+    //   - joiningDate: string (required, ISO 8601)
+    //   - gratuityAccrued: number (optional, positive)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: documents
+    // Fields:
+    //   - title: string (required, 1-100 chars)
+    //   - expiryDate: string (required, ISO 8601)
+    //   - type: string (required, enum)
+    //   - status: string (required, enum)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: suppliers
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - balance: number (required, >= 0)
+    //   - lastPaymentDate: string (optional, ISO 8601)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: profiles
+    // Fields:
+    //   - name: string (optional)
+    //   - crNumber: string (optional)
+    //   - vatNumber: string (optional)
+    //   - address: string (optional)
+    //   - bankInfo: string (optional)
+    //   - website: string (optional)
+    //   - contact: string (optional)
+    //   - logoUrl: string (optional)
+    //   - uid: string (required, matches owner)
+    //
+    // Collection: preferences
+    // Fields:
+    //   - hiddenModules: list (optional)
+    //   - enterpriseFeatures: map (optional)
+    //   - uid: string (required, matches owner)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function requestUidMatchesAuth() {
+      return request.resource.data.uid == request.auth.uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}.*");
+    }
+
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields);
+    }
+
+    function hasOnlyAllowedFieldsWithId(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields.concat(['id']));
+    }
+
+    function fieldUnchanged(field) {
+      return !(field in request.resource.data) || request.resource.data[field] == resource.data[field];
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidTransaction(data) {
+      let allowed = ['type', 'category', 'amount', 'date', 'description', 'reference', 'uid'];
+      return (hasOnlyAllowedFields(allowed) || hasOnlyAllowedFieldsWithId(allowed)) &&
+             data.type in ['IN', 'OUT'] &&
+             data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
+             data.amount is number && data.amount >= 0 &&
+             isValidDateString(data.date) &&
+             data.description is string && data.description.size() > 0 && data.description.size() <= 200 &&
+             (!('reference' in data) || (data.reference is string && data.reference.size() <= 50)) &&
+             data.uid is string;
+    }
+
+    function isValidStaff(data) {
+      let allowed = ['name', 'position', 'salary', 'joiningDate', 'gratuityAccrued', 'uid'];
+      return (hasOnlyAllowedFields(allowed) || hasOnlyAllowedFieldsWithId(allowed)) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.position is string && data.position.size() > 0 && data.position.size() <= 100 &&
+             data.salary is number && data.salary > 0 &&
+             isValidDateString(data.joiningDate) &&
+             (!('gratuityAccrued' in data) || (data.gratuityAccrued is number && data.gratuityAccrued >= 0)) &&
+             data.uid is string;
+    }
+
+    function isValidDocument(data) {
+      let allowed = ['title', 'expiryDate', 'type', 'status', 'uid'];
+      return (hasOnlyAllowedFields(allowed) || hasOnlyAllowedFieldsWithId(allowed)) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             isValidDateString(data.expiryDate) &&
+             data.type in ['CR', 'MUNICIPAL', 'CHAMBER', 'VISA', 'OTHER'] &&
+             data.status in ['ACTIVE', 'EXPIRING', 'EXPIRED'] &&
+             data.uid is string;
+    }
+
+    function isValidSupplier(data) {
+      let allowed = ['name', 'balance', 'lastPaymentDate', 'uid'];
+      return (hasOnlyAllowedFields(allowed) || hasOnlyAllowedFieldsWithId(allowed)) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.balance is number && data.balance >= 0 &&
+             (!('lastPaymentDate' in data) || isValidDateString(data.lastPaymentDate)) &&
+             data.uid is string;
+    }
+
+    function isValidProfile(data) {
+      let allowed = ['name', 'crNumber', 'vatNumber', 'address', 'bankInfo', 'website', 'contact', 'logoUrl', 'uid', 'bankName', 'accountNumber', 'iban', 'contactEmail', 'contactPhone'];
+      return (hasOnlyAllowedFields(allowed) || hasOnlyAllowedFieldsWithId(allowed)) &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 200)) &&
+             (!('crNumber' in data) || (data.crNumber is string && data.crNumber.size() <= 50)) &&
+             (!('vatNumber' in data) || (data.vatNumber is string && data.vatNumber.size() <= 50)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 500)) &&
+             (!('bankInfo' in data) || (data.bankInfo is string && data.bankInfo.size() <= 500)) &&
+             (!('website' in data) || (data.website is string && data.website.size() <= 200)) &&
+             (!('contact' in data) || (data.contact is string && data.contact.size() <= 200)) &&
+             (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 500)) &&
+             (!('bankName' in data) || (data.bankName is string)) &&
+             (!('accountNumber' in data) || (data.accountNumber is string)) &&
+             (!('iban' in data) || (data.iban is string)) &&
+             (!('contactEmail' in data) || (data.contactEmail is string)) &&
+             (!('contactPhone' in data) || (data.contactPhone is string)) &&
+             data.uid is string;
+    }
+
+    function isValidPreferences(data) {
+      let allowed = ['hiddenModules', 'enterpriseFeatures', 'uid'];
+      return (hasOnlyAllowedFields(allowed) || hasOnlyAllowedFieldsWithId(allowed)) &&
+             (!('hiddenModules' in data) || data.hiddenModules is list) &&
+             (!('enterpriseFeatures' in data) || data.enterpriseFeatures is map) &&
+             data.uid is string;
+    }
+
+    function isValidInvoice(data) {
+      let allowed = ['number', 'clientName', 'clientCr', 'clientAddress', 'items', 'subtotal', 'vat', 'total', 'date', 'isQuotation', 'paymentTerms', 'uid'];
+      return (hasOnlyAllowedFields(allowed) || hasOnlyAllowedFieldsWithId(allowed)) &&
+             data.number is string &&
+             data.clientName is string &&
+             data.items is list &&
+             data.total is number &&
+             isValidDateString(data.date) &&
+             data.uid is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /businesses/{businessId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidEmail(request.resource.data.ownerEmail);
+      allow update: if isAuthenticated() && (request.auth.token.email == resource.data.ownerEmail);
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidTransaction(request.resource.data) && requestUidMatchesAuth();
+      allow update: if isDocOwner() && isValidTransaction(request.resource.data) && fieldUnchanged('uid');
+      allow delete: if isDocOwner();
+    }
+
+    match /staff/{staffId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidStaff(request.resource.data) && requestUidMatchesAuth();
+      allow update: if isDocOwner() && isValidStaff(request.resource.data) && fieldUnchanged('uid');
+      allow delete: if isDocOwner();
+    }
+
+    match /documents/{documentId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidDocument(request.resource.data) && requestUidMatchesAuth();
+      allow update: if isDocOwner() && isValidDocument(request.resource.data) && fieldUnchanged('uid');
+      allow delete: if isDocOwner();
+    }
+
+    match /suppliers/{supplierId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidSupplier(request.resource.data) && requestUidMatchesAuth();
+      allow update: if isDocOwner() && isValidSupplier(request.resource.data) && fieldUnchanged('uid');
+      allow delete: if isDocOwner();
+    }
+
+    match /profiles/{profileId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidProfile(request.resource.data) && requestUidMatchesAuth();
+      allow update: if isDocOwner() && isValidProfile(request.resource.data) && fieldUnchanged('uid');
+      allow delete: if isDocOwner();
+    }
+
+    match /preferences/{preferenceId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidPreferences(request.resource.data) && requestUidMatchesAuth();
+      allow update: if isDocOwner() && isValidPreferences(request.resource.data) && fieldUnchanged('uid');
+      allow delete: if isDocOwner();
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidInvoice(request.resource.data) && requestUidMatchesAuth();
+      allow update: if isDocOwner() && isValidInvoice(request.resource.data) && fieldUnchanged('uid');
+      allow delete: if isDocOwner();
+    }
+  }
+}
